@@ -1,0 +1,81 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Susun file proyek
+        run: |
+          W=.github/workflows
+          P=proyek
+          J=$P/app/src/main/java/com/musikH/lcgjukebos
+          mkdir -p $J $P/app/src/main/res/drawable-nodpi $P/app/src/main/assets
+          cp $W/settings.gradle.kts $P/settings.gradle.kts
+          cp $W/build.gradle.kts $P/build.gradle.kts
+          cp $W/gradle.properties $P/gradle.properties
+          cp $W/app.build.gradle.kts $P/app/build.gradle.kts
+          cp $W/AndroidManifest.xml $P/app/src/main/AndroidManifest.xml
+          cp $W/MainActivityBaru.kt $J/MainActivity.kt
+          cp $W/PlayerServiceBaru.kt $J/PlayerService.kt
+          cp $W/PlaySource.java $W/SleepTimer.java $J/
+          cp $W/vol_up.png $W/vol_down.png $P/app/src/main/res/drawable-nodpi/
+          cp $W/ic_timer.png $P/app/src/main/assets/ic_timer.png
+
+      - name: Buat ikon aplikasi
+        run: |
+          ICON=$(find . -name 'download.jpg' -not -path './.git/*' | head -1)
+          if [ -z "$ICON" ]; then echo "download.jpg tidak ada, ikon bawaan dipakai"; exit 0; fi
+          (pip install pillow || pip install --break-system-packages pillow)
+          ICON="$ICON" python3 - <<'PY'
+          import os
+          from PIL import Image, ImageDraw
+          src = Image.open(os.environ["ICON"]).convert("RGBA")
+          w, h = src.size
+          s = min(w, h)
+          l, t = (w - s) // 2, (h - s) // 2
+          src = src.crop((l, t, l + s, t + s))
+          for d, px in {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}.items():
+              im = src.resize((px, px), Image.LANCZOS)
+              mask = Image.new("L", (px, px), 0)
+              ImageDraw.Draw(mask).rounded_rectangle((0, 0, px - 1, px - 1), radius=px // 5, fill=255)
+              im.putalpha(mask)
+              os.makedirs(f"proyek/app/src/main/res/mipmap-{d}", exist_ok=True)
+              im.save(f"proyek/app/src/main/res/mipmap-{d}/ic_launcher.png")
+          PY
+          sed -i 's#@android:drawable/ic_media_play#@mipmap/ic_launcher#' proyek/app/src/main/AndroidManifest.xml
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: 8.2
+
+      - name: Build APK
+        working-directory: proyek
+        run: gradle assembleDebug
+
+      - name: Build APK tanpa tanda tangan
+        working-directory: proyek
+        continue-on-error: true
+        run: gradle assembleRelease
+
+      - name: Kumpulkan APK
+        run: |
+          mkdir -p out
+          cp proyek/app/build/outputs/apk/debug/app-debug.apk out/LCGJukebox_ttd-uji.apk
+          cp proyek/app/build/outputs/apk/release/app-release-unsigned.apk out/LCGJukebox_tanpa-tanda-tangan.apk || echo "APK tanpa tanda tangan tidak dibuat"
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LCGJukebox-apk
+          path: out/*.apk
