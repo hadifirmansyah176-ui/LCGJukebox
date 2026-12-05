@@ -13,22 +13,19 @@ jobs:
       - name: Susun file proyek
         run: |
           W=.github/workflows
-          P=app/src/main/java/com/musikH/lcgjukebos
-          mkdir -p app/src/main/res/layout app/src/main/res/drawable-nodpi $P
-          cp $W/settings.gradle.kts settings.gradle.kts
-          cp $W/build.gradle.kts build.gradle.kts
-          cp $W/gradle.properties gradle.properties
-          cp "$(find $W -name build.gradle.kts -path '*/app/*' | head -1)" app/build.gradle.kts
-          cp "$(find $W -name AndroidManifest.xml | head -1)" app/src/main/AndroidManifest.xml
-          cp "$(find $W -name activity_main.xml | head -1)" app/src/main/res/layout/activity_main.xml
-          cp "$(find $W -name PlayerServiceBaru.kt | head -1)" $P/PlayerService.kt
-          cp "$(find $W -name MainActivityBaru.kt | head -1)" $P/MainActivity.kt
-          sed -i 's/com\.hadi\.lcgjukebox/com.musikH.lcgjukebos/g' app/build.gradle.kts
-          for f in vol_up vol_down; do
-            F=$(find . -name "$f.png" -not -path './.git/*' -not -path './app/*' | head -1)
-            if [ -n "$F" ]; then cp "$F" app/src/main/res/drawable-nodpi/$f.png; else echo "$f.png tidak ada, tombol digambar manual"; fi
-          done
-          grep -n "namespace\|applicationId" app/build.gradle.kts
+          P=proyek
+          J=$P/app/src/main/java/com/musikH/lcgjukebos
+          mkdir -p $J $P/app/src/main/res/drawable-nodpi $P/app/src/main/assets
+          cp $W/settings.gradle.kts $P/settings.gradle.kts
+          cp $W/build.gradle.kts $P/build.gradle.kts
+          cp $W/gradle.properties $P/gradle.properties
+          cp $W/app.build.gradle.kts $P/app/build.gradle.kts
+          cp $W/AndroidManifest.xml $P/app/src/main/AndroidManifest.xml
+          cp $W/MainActivityBaru.kt $J/MainActivity.kt
+          cp $W/PlayerServiceBaru.kt $J/PlayerService.kt
+          cp $W/PlaySource.java $W/SleepTimer.java $J/
+          cp $W/vol_up.png $W/vol_down.png $P/app/src/main/res/drawable-nodpi/
+          cp $W/ic_timer.png $P/app/src/main/assets/ic_timer.png
 
       - name: Buat ikon aplikasi
         run: |
@@ -48,10 +45,10 @@ jobs:
               mask = Image.new("L", (px, px), 0)
               ImageDraw.Draw(mask).rounded_rectangle((0, 0, px - 1, px - 1), radius=px // 5, fill=255)
               im.putalpha(mask)
-              os.makedirs(f"app/src/main/res/mipmap-{d}", exist_ok=True)
-              im.save(f"app/src/main/res/mipmap-{d}/ic_launcher.png")
+              os.makedirs(f"proyek/app/src/main/res/mipmap-{d}", exist_ok=True)
+              im.save(f"proyek/app/src/main/res/mipmap-{d}/ic_launcher.png")
           PY
-          sed -i 's#@android:drawable/ic_media_play#@mipmap/ic_launcher#' app/src/main/AndroidManifest.xml
+          sed -i 's#@android:drawable/ic_media_play#@mipmap/ic_launcher#' proyek/app/src/main/AndroidManifest.xml
 
       - uses: actions/setup-java@v4
         with:
@@ -63,9 +60,22 @@ jobs:
           gradle-version: 8.2
 
       - name: Build APK
+        working-directory: proyek
         run: gradle assembleDebug
+
+      - name: Build APK tanpa tanda tangan
+        working-directory: proyek
+        continue-on-error: true
+        run: gradle assembleRelease
+
+      - name: Kumpulkan APK
+        run: |
+          mkdir -p out
+          cp proyek/app/build/outputs/apk/debug/app-debug.apk out/LCGJukebox_ttd-uji.apk
+          cp proyek/app/build/outputs/apk/release/app-release-unsigned.apk out/LCGJukebox_tanpa-tanda-tangan.apk || echo "APK tanpa tanda tangan tidak dibuat"
+          ls -la out
 
       - uses: actions/upload-artifact@v4
         with:
           name: LCGJukebox-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: out/*.apk

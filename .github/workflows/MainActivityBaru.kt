@@ -497,6 +497,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         volumeControlStream = AudioManager.STREAM_MUSIC
         setContentView(buildUi())
+        SleepTimer.attach(this)
 
         val intent = Intent(this, PlayerService::class.java)
         startService(intent)
@@ -526,9 +527,9 @@ class MainActivity : Activity() {
 
     private fun showMenu(anchor: View) {
         val pm = PopupMenu(this, anchor)
-        pm.menu.add(0, 1, 0, "Tambah lagu / folder")
+        pm.menu.add(0, 1, 0, "Tambah Lagu / Folder")
         pm.menu.add(0, 2, 1, "Semua lagu di HP")
-        pm.menu.add(0, 3, 2, "Hapus daftar lagu")
+        pm.menu.add(0, 3, 2, "Hapus Daftar Lagu")
         pm.menu.add(0, 4, 3, "Tentang")
         pm.setOnMenuItemClickListener { item ->
             when (item.itemId) {
@@ -548,7 +549,7 @@ class MainActivity : Activity() {
 
     private fun confirmClear() {
         AlertDialog.Builder(this)
-            .setTitle("Hapus Daftar Lagu")
+            .setTitle("Hapus daftar lagu")
             .setMessage("Semua lagu di daftar beranda akan dihapus. File lagu di HP tidak ikut terhapus.")
             .setPositiveButton("Hapus") { _, _ -> clearList() }
             .setNegativeButton("Batal", null)
@@ -604,7 +605,7 @@ class MainActivity : Activity() {
 
     private fun showAddDialog() {
         AlertDialog.Builder(this)
-            .setTitle("Tambah Lagu / Folder")
+            .setTitle("Tambah lagu / folder")
             .setItems(arrayOf("Pilih lagu (file)", "Pilih folder")) { _, which ->
                 if (which == 0) pickFiles() else pickFolder()
             }
