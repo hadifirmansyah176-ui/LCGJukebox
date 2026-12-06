@@ -15,17 +15,124 @@ jobs:
           W=.github/workflows
           P=proyek
           J=$P/app/src/main/java/com/musikH/lcgjukebos
+          # periksa dulu: semua berkas yang harus diunggah ada?
+          ada=1
+          for n in MainActivityBaru.kt PlayerServiceBaru.kt PlaySource.java SleepTimer.java vol_up.png vol_down.png ic_timer.png; do
+            if [ -z "$(find $W -name "$n" -type f | head -1)" ]; then
+              echo "BERKAS BELUM DIUNGGAH di .github/workflows: $n"
+              ada=0
+            fi
+          done
+          [ "$ada" = 1 ] || exit 1
+          ambil() { cp "$(find $W -name "$1" -type f | head -1)" "$2"; }
           mkdir -p $J $P/app/src/main/res/drawable-nodpi $P/app/src/main/assets
-          cp $W/settings.gradle.kts $P/settings.gradle.kts
-          cp $W/build.gradle.kts $P/build.gradle.kts
-          cp $W/gradle.properties $P/gradle.properties
-          cp $W/app.build.gradle.kts $P/app/build.gradle.kts
-          cp $W/AndroidManifest.xml $P/app/src/main/AndroidManifest.xml
-          cp $W/MainActivityBaru.kt $J/MainActivity.kt
-          cp $W/PlayerServiceBaru.kt $J/PlayerService.kt
-          cp $W/PlaySource.java $W/SleepTimer.java $J/
-          cp $W/vol_up.png $W/vol_down.png $P/app/src/main/res/drawable-nodpi/
-          cp $W/ic_timer.png $P/app/src/main/assets/ic_timer.png
+          ambil MainActivityBaru.kt $J/MainActivity.kt
+          ambil PlayerServiceBaru.kt $J/PlayerService.kt
+          ambil PlaySource.java $J/PlaySource.java
+          ambil SleepTimer.java $J/SleepTimer.java
+          ambil vol_up.png $P/app/src/main/res/drawable-nodpi/vol_up.png
+          ambil vol_down.png $P/app/src/main/res/drawable-nodpi/vol_down.png
+          ambil ic_timer.png $P/app/src/main/assets/ic_timer.png
+          # file Gradle dan manifest dibuat di sini (tidak perlu diunggah)
+          cat > $P/settings.gradle.kts <<'EOF_FILE'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "LCGJukebox"
+          include(":app")
+          EOF_FILE
+          cat > $P/build.gradle.kts <<'EOF_FILE'
+          plugins {
+              id("com.android.application") version "8.2.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.22" apply false
+          }
+          EOF_FILE
+          cat > $P/gradle.properties <<'EOF_FILE'
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          EOF_FILE
+          cat > $P/app/build.gradle.kts <<'EOF_FILE'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.musikH.lcgjukebos"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.musikH.lcgjukebos"
+                  minSdk = 21          // Android 5.0
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+              buildTypes {
+                  release { isMinifyEnabled = false }
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions { jvmTarget = "17" }
+              lint {
+                  checkReleaseBuilds = false
+                  abortOnError = false
+              }
+          }
+
+          dependencies {
+              implementation("androidx.core:core-ktx:1.12.0")
+              implementation("androidx.media:media:1.7.0")
+          }
+          EOF_FILE
+          cat > $P/app/src/main/AndroidManifest.xml <<'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+              <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+              <application
+                  android:allowBackup="true"
+                  android:icon="@android:drawable/ic_media_play"
+                  android:label="LCG Jukebox"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:launchMode="singleTop">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <service
+                      android:name=".PlayerService"
+                      android:exported="false"
+                      android:foregroundServiceType="mediaPlayback" />
+              </application>
+          </manifest>
+          EOF_FILE
+          find $P -type f | sort
 
       - name: Buat ikon aplikasi
         run: |
